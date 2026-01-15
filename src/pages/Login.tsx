@@ -7,8 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Zap, Mail, Phone, Lock, User, ArrowRight } from "lucide-react";
+import { Zap, Mail, Phone, Lock, ArrowRight, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 const Login = () => {
   const [loginMethod, setLoginMethod] = useState<"email" | "phone">("email");
@@ -17,10 +18,12 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { signIn, signInWithPhone, verifyOtp } = useAuth();
 
-  const handleEmailLogin = (e: React.FormEvent) => {
+  const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
       toast({
@@ -30,6 +33,20 @@ const Login = () => {
       });
       return;
     }
+
+    setIsLoading(true);
+    const { error } = await signIn(email, password);
+    setIsLoading(false);
+
+    if (error) {
+      toast({
+        title: "Login Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
     toast({
       title: "Login Successful",
       description: "Welcome back to TaskBolt!",
@@ -37,8 +54,9 @@ const Login = () => {
     navigate("/dashboard");
   };
 
-  const handlePhoneLogin = (e: React.FormEvent) => {
+  const handlePhoneLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    
     if (!otpSent) {
       if (!phone) {
         toast({
@@ -48,6 +66,20 @@ const Login = () => {
         });
         return;
       }
+
+      setIsLoading(true);
+      const { error } = await signInWithPhone(phone);
+      setIsLoading(false);
+
+      if (error) {
+        toast({
+          title: "OTP Request Failed",
+          description: error.message,
+          variant: "destructive",
+        });
+        return;
+      }
+
       setOtpSent(true);
       toast({
         title: "OTP Sent",
@@ -64,11 +96,45 @@ const Login = () => {
       });
       return;
     }
+
+    setIsLoading(true);
+    const { error } = await verifyOtp(phone, otp);
+    setIsLoading(false);
+
+    if (error) {
+      toast({
+        title: "Verification Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
     toast({
       title: "Login Successful",
       description: "Welcome back to TaskBolt!",
     });
     navigate("/dashboard");
+  };
+
+  const handleResendOtp = async () => {
+    setIsLoading(true);
+    const { error } = await signInWithPhone(phone);
+    setIsLoading(false);
+
+    if (error) {
+      toast({
+        title: "Failed to Resend",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "OTP Resent",
+      description: "Check your phone for the new code.",
+    });
   };
 
   return (
@@ -114,6 +180,7 @@ const Login = () => {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           className="pl-10"
+                          disabled={isLoading}
                         />
                       </div>
                     </div>
@@ -133,12 +200,19 @@ const Login = () => {
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="pl-10"
+                          disabled={isLoading}
                         />
                       </div>
                     </div>
-                    <Button type="submit" className="w-full">
-                      Log In
-                      <ArrowRight className="ml-2 h-4 w-4" />
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                      {isLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          Log In
+                          <ArrowRight className="ml-2 h-4 w-4" />
+                        </>
+                      )}
                     </Button>
                   </form>
                 </TabsContent>
@@ -156,7 +230,7 @@ const Login = () => {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           className="pl-10"
-                          disabled={otpSent}
+                          disabled={otpSent || isLoading}
                         />
                       </div>
                     </div>
@@ -172,25 +246,28 @@ const Login = () => {
                           onChange={(e) => setOtp(e.target.value)}
                           maxLength={6}
                           className="text-center text-lg tracking-widest"
+                          disabled={isLoading}
                         />
                         <button
                           type="button"
                           className="text-sm text-primary hover:underline"
-                          onClick={() => {
-                            toast({
-                              title: "OTP Resent",
-                              description: "Check your phone for the new code.",
-                            });
-                          }}
+                          onClick={handleResendOtp}
+                          disabled={isLoading}
                         >
                           Resend OTP
                         </button>
                       </div>
                     )}
 
-                    <Button type="submit" className="w-full">
-                      {otpSent ? "Verify & Login" : "Send OTP"}
-                      <ArrowRight className="ml-2 h-4 w-4" />
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                      {isLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          {otpSent ? "Verify & Login" : "Send OTP"}
+                          <ArrowRight className="ml-2 h-4 w-4" />
+                        </>
+                      )}
                     </Button>
                   </form>
                 </TabsContent>
