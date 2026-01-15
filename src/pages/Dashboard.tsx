@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,10 @@ import {
   Sparkles,
   Shirt,
   Wrench,
+  Loader2,
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 const mockBookings = [
   {
@@ -70,8 +73,41 @@ const getStatusColor = (status: string) => {
   }
 };
 
+interface Profile {
+  full_name: string;
+}
+
 const Dashboard = () => {
   const [activeTab, setActiveTab] = useState("upcoming");
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate("/login");
+    }
+  }, [user, loading, navigate]);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      if (!user) return;
+      
+      const { data } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", user.id)
+        .single();
+      
+      setProfile(data);
+      setLoadingProfile(false);
+    };
+
+    if (user) {
+      fetchProfile();
+    }
+  }, [user]);
 
   const upcomingBookings = mockBookings.filter(
     (b) => b.status === "confirmed" || b.status === "pending"
@@ -79,6 +115,16 @@ const Dashboard = () => {
   const pastBookings = mockBookings.filter(
     (b) => b.status === "completed" || b.status === "cancelled"
   );
+
+  if (loading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const displayName = profile?.full_name || user.user_metadata?.full_name || user.email?.split("@")[0] || "User";
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -89,7 +135,7 @@ const Dashboard = () => {
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
             <div>
               <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-                Welcome back, John! 👋
+                Welcome back, {displayName}! 👋
               </h1>
               <p className="text-muted-foreground mt-1">
                 Here's an overview of your bookings
