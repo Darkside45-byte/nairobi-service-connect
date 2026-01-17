@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
@@ -16,16 +16,18 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { CalendarIcon, MapPin, Clock, Sparkles, Shirt, Wrench, CheckCircle } from "lucide-react";
+import { CalendarIcon, MapPin, Clock, Sparkles, Shirt, Wrench, CheckCircle, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
-const services = [
-  { id: "cleaning", name: "Home Cleaning", icon: Sparkles, price: "From KSh 2,000" },
-  { id: "laundry", name: "Laundry Services", icon: Shirt, price: "From KSh 500" },
-  { id: "handyman", name: "Handyman Services", icon: Wrench, price: "From KSh 1,500" },
-];
+const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  Sparkles,
+  Shirt,
+  Wrench,
+};
 
 const timeSlots = [
   "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM",
@@ -33,18 +35,88 @@ const timeSlots = [
   "04:00 PM", "05:00 PM", "06:00 PM",
 ];
 
+interface ServiceCategory {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string | null;
+  base_price: number;
+  description: string | null;
+}
+
+interface BookingDetails {
+  service: ServiceCategory | null;
+  date: Date | undefined;
+  time: string;
+  address: string;
+}
+
 const BookService = () => {
+  const [searchParams] = useSearchParams();
+  const [services, setServices] = useState<ServiceCategory[]>([]);
+  const [loadingServices, setLoadingServices] = useState(true);
   const [selectedService, setSelectedService] = useState<string>("");
   const [date, setDate] = useState<Date>();
   const [time, setTime] = useState<string>("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [bookingDetails, setBookingDetails] = useState<BookingDetails>({
+    service: null,
+    date: undefined,
+    time: "",
+    address: "",
+  });
   const { toast } = useToast();
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Fetch service categories
+  useEffect(() => {
+    const fetchServices = async () => {
+      const { data, error } = await supabase
+        .from("service_categories")
+        .select("*")
+        .order("name");
+
+      if (error) {
+        console.error("Error fetching services:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load services. Please try again.",
+          variant: "destructive",
+        });
+      } else {
+        setServices(data || []);
+        // Pre-select service from URL params
+        const serviceParam = searchParams.get("service");
+        if (serviceParam && data) {
+          const matchedService = data.find((s) => s.slug === serviceParam);
+          if (matchedService) {
+            setSelectedService(matchedService.id);
+          }
+        }
+      }
+      setLoadingServices(false);
+    };
+
+    fetchServices();
+  }, [searchParams, toast]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
+    if (!user) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to book a service.",
+        variant: "destructive",
+      });
+      navigate("/login");
+      return;
+    }
+
     if (!selectedService || !date || !time || !address) {
       toast({
         title: "Missing Information",
@@ -54,13 +126,54 @@ const BookService = () => {
       return;
     }
 
-    // Simulate booking submission
+    setIsSubmitting(true);
+
+    const selectedServiceData = services.find((s) => s.id === selectedService);
+
+    const { error } = await supabase.from("bookings").insert({
+      customer_id: user.id,
+      service_category_id: selectedService,
+      scheduled_date: format(date, "yyyy-MM-dd"),
+      scheduled_time: time,
+      address: address,
+      notes: notes || null,
+      total_amount: selectedServiceData?.base_price || null,
+    });
+
+    setIsSubmitting(false);
+
+    if (error) {
+      console.error("Error creating booking:", error);
+      toast({
+        title: "Booking Failed",
+        description: "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Store booking details for confirmation screen
+    setBookingDetails({
+      service: selectedServiceData || null,
+      date,
+      time,
+      address,
+    });
+
     setIsSubmitted(true);
     toast({
       title: "Booking Submitted!",
       description: "You'll receive a confirmation via SMS shortly.",
     });
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   if (isSubmitted) {
     return (
@@ -82,26 +195,33 @@ const BookService = () => {
                 <div className="space-y-4 text-left bg-muted/50 rounded-lg p-4 mb-6">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Service:</span>
-                    <span className="font-medium">{services.find(s => s.id === selectedService)?.name}</span>
+                    <span className="font-medium">{bookingDetails.service?.name}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Date:</span>
-                    <span className="font-medium">{date && format(date, "PPP")}</span>
+                    <span className="font-medium">{bookingDetails.date && format(bookingDetails.date, "PPP")}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Time:</span>
-                    <span className="font-medium">{time}</span>
+                    <span className="font-medium">{bookingDetails.time}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Location:</span>
-                    <span className="font-medium">{address}</span>
+                    <span className="font-medium">{bookingDetails.address}</span>
                   </div>
                 </div>
                 <div className="flex flex-col gap-3">
                   <Link to="/dashboard">
                     <Button className="w-full">View My Bookings</Button>
                   </Link>
-                  <Button variant="outline" onClick={() => setIsSubmitted(false)}>
+                  <Button variant="outline" onClick={() => {
+                    setIsSubmitted(false);
+                    setSelectedService("");
+                    setDate(undefined);
+                    setTime("");
+                    setAddress("");
+                    setNotes("");
+                  }}>
                     Book Another Service
                   </Button>
                 </div>
@@ -138,27 +258,38 @@ const BookService = () => {
                 {/* Service Selection */}
                 <div className="space-y-3">
                   <Label>Select Service *</Label>
-                  <div className="grid sm:grid-cols-3 gap-4">
-                    {services.map((service) => (
-                      <button
-                        key={service.id}
-                        type="button"
-                        onClick={() => setSelectedService(service.id)}
-                        className={cn(
-                          "p-4 rounded-xl border-2 text-left transition-all duration-200",
-                          selectedService === service.id
-                            ? "border-primary bg-primary/5"
-                            : "border-border hover:border-primary/50"
-                        )}
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3">
-                          <service.icon className="h-5 w-5 text-primary" />
-                        </div>
-                        <p className="font-semibold text-foreground">{service.name}</p>
-                        <p className="text-sm text-muted-foreground">{service.price}</p>
-                      </button>
-                    ))}
-                  </div>
+                  {loadingServices ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                  ) : (
+                    <div className="grid sm:grid-cols-3 gap-4">
+                      {services.map((service) => {
+                        const IconComponent = iconMap[service.icon || "Sparkles"] || Sparkles;
+                        return (
+                          <button
+                            key={service.id}
+                            type="button"
+                            onClick={() => setSelectedService(service.id)}
+                            className={cn(
+                              "p-4 rounded-xl border-2 text-left transition-all duration-200",
+                              selectedService === service.id
+                                ? "border-primary bg-primary/5"
+                                : "border-border hover:border-primary/50"
+                            )}
+                          >
+                            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-3">
+                              <IconComponent className="h-5 w-5 text-primary" />
+                            </div>
+                            <p className="font-semibold text-foreground">{service.name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              From KSh {service.base_price.toLocaleString()}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Date & Time */}
@@ -245,9 +376,33 @@ const BookService = () => {
                   </p>
                 </div>
 
+                {/* Login prompt for non-authenticated users */}
+                {!user && (
+                  <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
+                    <p className="text-sm text-muted-foreground">
+                      <strong className="text-foreground">Login Required:</strong> You'll need to{" "}
+                      <Link to="/login" className="text-primary font-medium hover:underline">
+                        log in
+                      </Link>{" "}
+                      or{" "}
+                      <Link to="/register" className="text-primary font-medium hover:underline">
+                        create an account
+                      </Link>{" "}
+                      to complete your booking.
+                    </p>
+                  </div>
+                )}
+
                 {/* Submit */}
-                <Button type="submit" size="lg" className="w-full">
-                  Confirm Booking
+                <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    "Confirm Booking"
+                  )}
                 </Button>
               </CardContent>
             </Card>

@@ -20,43 +20,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { format } from "date-fns";
 
-const mockBookings = [
-  {
-    id: "1",
-    service: "Home Cleaning",
-    icon: Sparkles,
-    provider: "Mary W.",
-    date: "Jan 15, 2026",
-    time: "10:00 AM",
-    location: "Westlands, Nairobi",
-    status: "confirmed",
-    price: "KSh 3,500",
-  },
-  {
-    id: "2",
-    service: "Laundry Services",
-    icon: Shirt,
-    provider: "Pending Assignment",
-    date: "Jan 18, 2026",
-    time: "09:00 AM",
-    location: "Kilimani, Nairobi",
-    status: "pending",
-    price: "KSh 1,200",
-  },
-  {
-    id: "3",
-    service: "Handyman Services",
-    icon: Wrench,
-    provider: "Peter O.",
-    date: "Jan 10, 2026",
-    time: "02:00 PM",
-    location: "Lavington, Nairobi",
-    status: "completed",
-    price: "KSh 2,500",
-    rating: 5,
-  },
-];
+const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  Sparkles,
+  Shirt,
+  Wrench,
+};
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -66,6 +36,8 @@ const getStatusColor = (status: string) => {
       return "bg-warning/10 text-warning";
     case "completed":
       return "bg-success/10 text-success";
+    case "in_progress":
+      return "bg-info/10 text-info";
     case "cancelled":
       return "bg-destructive/10 text-destructive";
     default:
@@ -77,9 +49,31 @@ interface Profile {
   full_name: string;
 }
 
+interface Booking {
+  id: string;
+  scheduled_date: string;
+  scheduled_time: string;
+  address: string;
+  status: string;
+  total_amount: number | null;
+  created_at: string;
+  service_categories: {
+    name: string;
+    icon: string | null;
+  } | null;
+  providers: {
+    id: string;
+    profiles: {
+      full_name: string;
+    } | null;
+  } | null;
+}
+
 const Dashboard = () => {
   const [activeTab, setActiveTab] = useState("upcoming");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loadingBookings, setLoadingBookings] = useState(true);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -91,30 +85,89 @@ const Dashboard = () => {
   }, [user, loading, navigate]);
 
   useEffect(() => {
-    const fetchProfile = async () => {
+    const fetchData = async () => {
       if (!user) return;
-      
-      const { data } = await supabase
+
+      // Fetch profile
+      const { data: profileData } = await supabase
         .from("profiles")
         .select("full_name")
         .eq("user_id", user.id)
-        .single();
-      
-      setProfile(data);
+        .maybeSingle();
+
+      setProfile(profileData);
       setLoadingProfile(false);
+
+      // Fetch bookings with service category and provider info
+      const { data: bookingsData, error } = await supabase
+        .from("bookings")
+        .select(`
+          id,
+          scheduled_date,
+          scheduled_time,
+          address,
+          status,
+          total_amount,
+          created_at,
+          service_categories (
+            name,
+            icon
+          ),
+          providers (
+            id,
+            user_id
+          )
+        `)
+        .eq("customer_id", user.id)
+        .order("scheduled_date", { ascending: false });
+
+      if (error) {
+        console.error("Error fetching bookings:", error);
+      } else {
+        // Fetch provider names separately if providers exist
+        const bookingsWithProviders = await Promise.all(
+          (bookingsData || []).map(async (booking) => {
+            if (booking.providers?.user_id) {
+              const { data: providerProfile } = await supabase
+                .from("profiles")
+                .select("full_name")
+                .eq("user_id", booking.providers.user_id)
+                .maybeSingle();
+              
+              return {
+                ...booking,
+                providers: {
+                  ...booking.providers,
+                  profiles: providerProfile,
+                },
+              };
+            }
+            return {
+              ...booking,
+              providers: booking.providers ? { ...booking.providers, profiles: null } : null,
+            };
+          })
+        );
+        setBookings(bookingsWithProviders as Booking[]);
+      }
+      setLoadingBookings(false);
     };
 
     if (user) {
-      fetchProfile();
+      fetchData();
     }
   }, [user]);
 
-  const upcomingBookings = mockBookings.filter(
-    (b) => b.status === "confirmed" || b.status === "pending"
+  const upcomingBookings = bookings.filter(
+    (b) => b.status === "confirmed" || b.status === "pending" || b.status === "in_progress"
   );
-  const pastBookings = mockBookings.filter(
+  const pastBookings = bookings.filter(
     (b) => b.status === "completed" || b.status === "cancelled"
   );
+
+  const totalSpent = bookings
+    .filter((b) => b.status === "completed")
+    .reduce((sum, b) => sum + (b.total_amount || 0), 0);
 
   if (loading || !user) {
     return (
@@ -154,25 +207,29 @@ const Dashboard = () => {
             <Card>
               <CardContent className="p-4">
                 <p className="text-muted-foreground text-sm">Total Bookings</p>
-                <p className="text-2xl font-bold text-foreground">12</p>
+                <p className="text-2xl font-bold text-foreground">{bookings.length}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
                 <p className="text-muted-foreground text-sm">Upcoming</p>
-                <p className="text-2xl font-bold text-primary">2</p>
+                <p className="text-2xl font-bold text-primary">{upcomingBookings.length}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
                 <p className="text-muted-foreground text-sm">Completed</p>
-                <p className="text-2xl font-bold text-success">10</p>
+                <p className="text-2xl font-bold text-success">
+                  {bookings.filter((b) => b.status === "completed").length}
+                </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
                 <p className="text-muted-foreground text-sm">Total Spent</p>
-                <p className="text-2xl font-bold text-foreground">KSh 45K</p>
+                <p className="text-2xl font-bold text-foreground">
+                  KSh {totalSpent.toLocaleString()}
+                </p>
               </CardContent>
             </Card>
           </div>
@@ -194,7 +251,11 @@ const Dashboard = () => {
                 </TabsList>
 
                 <TabsContent value="upcoming" className="space-y-4">
-                  {upcomingBookings.length === 0 ? (
+                  {loadingBookings ? (
+                    <div className="flex items-center justify-center py-12">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                  ) : upcomingBookings.length === 0 ? (
                     <div className="text-center py-12">
                       <p className="text-muted-foreground mb-4">
                         No upcoming bookings
@@ -211,7 +272,11 @@ const Dashboard = () => {
                 </TabsContent>
 
                 <TabsContent value="past" className="space-y-4">
-                  {pastBookings.length === 0 ? (
+                  {loadingBookings ? (
+                    <div className="flex items-center justify-center py-12">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                  ) : pastBookings.length === 0 ? (
                     <div className="text-center py-12">
                       <p className="text-muted-foreground">
                         No past bookings yet
@@ -234,68 +299,64 @@ const Dashboard = () => {
 };
 
 interface BookingCardProps {
-  booking: (typeof mockBookings)[0];
+  booking: Booking;
   showRating?: boolean;
 }
 
 const BookingCard = ({ booking, showRating }: BookingCardProps) => {
+  const IconComponent = iconMap[booking.service_categories?.icon || "Sparkles"] || Sparkles;
+  const providerName = booking.providers?.profiles?.full_name || "Pending Assignment";
+  
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-border bg-card hover:shadow-md transition-shadow">
       {/* Service Icon */}
       <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-        <booking.icon className="h-6 w-6 text-primary" />
+        <IconComponent className="h-6 w-6 text-primary" />
       </div>
 
       {/* Booking Info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="font-semibold text-foreground">{booking.service}</h3>
-            <p className="text-sm text-muted-foreground">{booking.provider}</p>
+            <h3 className="font-semibold text-foreground">
+              {booking.service_categories?.name || "Service"}
+            </h3>
+            <p className="text-sm text-muted-foreground">{providerName}</p>
           </div>
           <Badge className={getStatusColor(booking.status)}>
-            {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
+            {booking.status.charAt(0).toUpperCase() + booking.status.slice(1).replace("_", " ")}
           </Badge>
         </div>
 
         <div className="flex flex-wrap gap-4 mt-3 text-sm text-muted-foreground">
           <div className="flex items-center gap-1">
             <Calendar className="h-4 w-4" />
-            {booking.date}
+            {format(new Date(booking.scheduled_date), "MMM d, yyyy")}
           </div>
           <div className="flex items-center gap-1">
             <Clock className="h-4 w-4" />
-            {booking.time}
+            {booking.scheduled_time}
           </div>
           <div className="flex items-center gap-1">
             <MapPin className="h-4 w-4" />
-            {booking.location}
+            {booking.address}
           </div>
         </div>
 
         {showRating && booking.status === "completed" && (
           <div className="flex items-center gap-1 mt-2">
-            {booking.rating ? (
-              <>
-                {Array.from({ length: booking.rating }).map((_, i) => (
-                  <Star key={i} className="h-4 w-4 fill-accent text-accent" />
-                ))}
-                <span className="text-sm text-muted-foreground ml-1">
-                  Your rating
-                </span>
-              </>
-            ) : (
-              <Button variant="ghost" size="sm" className="text-primary">
-                Leave a Review
-              </Button>
-            )}
+            <Button variant="ghost" size="sm" className="text-primary">
+              Leave a Review
+            </Button>
           </div>
         )}
       </div>
 
       {/* Price & Action */}
       <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2">
-        <span className="font-semibold text-foreground">{booking.price}</span>
+        <span className="font-semibold text-foreground">
+          {booking.total_amount ? `KSh ${booking.total_amount.toLocaleString()}` : "TBD"}
+        </span>
         <Button variant="ghost" size="sm">
           Details
           <ChevronRight className="ml-1 h-4 w-4" />
