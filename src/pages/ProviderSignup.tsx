@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -13,16 +13,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Zap, Mail, Phone, Lock, User, ArrowRight, Upload, Briefcase } from "lucide-react";
+import { Mail, Phone, Lock, User, ArrowRight, Upload, Briefcase, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
-const serviceCategories = [
-  { id: "cleaning", name: "Home Cleaning" },
-  { id: "laundry", name: "Laundry Services" },
-  { id: "handyman", name: "Handyman Services" },
-  { id: "plumbing", name: "Plumbing" },
-  { id: "electrical", name: "Electrical Work" },
-];
+interface ServiceCategory {
+  id: string;
+  name: string;
+  slug: string;
+}
 
 const ProviderSignup = () => {
   const [name, setName] = useState("");
@@ -31,12 +31,34 @@ const ProviderSignup = () => {
   const [password, setPassword] = useState("");
   const [category, setCategory] = useState("");
   const [idUploaded, setIdUploaded] = useState(false);
+  const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { signUp } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    const fetchCategories = async () => {
+      const { data, error } = await supabase
+        .from("service_categories")
+        .select("id, name, slug")
+        .order("name");
+
+      if (error) {
+        console.error("Error fetching categories:", error);
+      } else {
+        setCategories(data || []);
+      }
+      setLoadingCategories(false);
+    };
+
+    fetchCategories();
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!name || !email || !phone || !password || !category) {
       toast({
         title: "Missing Information",
@@ -46,11 +68,49 @@ const ProviderSignup = () => {
       return;
     }
 
-    toast({
-      title: "Application Submitted!",
-      description: "We'll review your application and get back to you within 24-48 hours.",
-    });
-    navigate("/provider-dashboard");
+    setIsSubmitting(true);
+
+    try {
+      // 1. Create user account
+      const { user, error: signUpError } = await signUp(email, password, name, phone);
+
+      if (signUpError) {
+        throw signUpError;
+      }
+
+      if (!user) {
+        throw new Error("Failed to create account");
+      }
+
+      // 2. Create provider profile
+      const { error: providerError } = await supabase.from("providers").insert({
+        user_id: user.id,
+        service_category_id: category,
+        business_name: name,
+        verification_status: "pending",
+      });
+
+      if (providerError) {
+        console.error("Error creating provider:", providerError);
+        throw providerError;
+      }
+
+      toast({
+        title: "Application Submitted!",
+        description: "We'll review your application and get back to you within 24-48 hours.",
+      });
+
+      navigate("/provider-dashboard");
+    } catch (error: any) {
+      console.error("Provider signup error:", error);
+      toast({
+        title: "Registration Failed",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -119,18 +179,24 @@ const ProviderSignup = () => {
 
                 <div className="space-y-2">
                   <Label htmlFor="category">Service Category *</Label>
-                  <Select value={category} onValueChange={setCategory}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select your specialty" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-popover">
-                      {serviceCategories.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {loadingCategories ? (
+                    <div className="flex items-center justify-center py-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    </div>
+                  ) : (
+                    <Select value={category} onValueChange={setCategory}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select your specialty" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-popover">
+                        {categories.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -175,9 +241,18 @@ const ProviderSignup = () => {
                   </p>
                 </div>
 
-                <Button type="submit" className="w-full">
-                  Submit Application
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      Submit Application
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </>
+                  )}
                 </Button>
               </form>
 
