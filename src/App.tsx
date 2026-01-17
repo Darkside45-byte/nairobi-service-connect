@@ -13,6 +13,7 @@ import Dashboard from "./pages/Dashboard";
 import ProviderSignup from "./pages/ProviderSignup";
 import ProviderDashboard from "./pages/ProviderDashboard";
 import Services from "./pages/Services";
+import AdminDashboard from "./pages/AdminDashboard";
 
 const queryClient = new QueryClient();
 
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/provider-signup" element={<ProviderSignup />} />
             <Route path="/provider-dashboard" element={<ProviderDashboard />} />
+            <Route path="/admin" element={<AdminDashboard />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
