@@ -101,14 +101,14 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-3 text-background/70 text-sm">
                 <Phone className="h-4 w-4 text-primary flex-shrink-0" />
-                <a href="tel:+254700000000" className="hover:text-primary transition-colors">
-                  +254 700 000 000
+                <a href="tel:+254769553423" className="hover:text-primary transition-colors">
+                  +254 769 553 423
                 </a>
               </li>
               <li className="flex items-center gap-3 text-background/70 text-sm">
                 <Mail className="h-4 w-4 text-primary flex-shrink-0" />
-                <a href="mailto:hello@taskbolt.co.ke" className="hover:text-primary transition-colors">
-                  hello@taskbolt.co.ke
+                <a href="mailto:freemanriley455@gmail.com" className="hover:text-primary transition-colors">
+                  freemanriley455@gmail.com
                 </a>
               </li>
             </ul>
