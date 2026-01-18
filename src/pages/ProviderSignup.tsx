@@ -13,10 +13,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Mail, Phone, Lock, User, ArrowRight, Upload, Briefcase, Loader2 } from "lucide-react";
+import { Mail, Phone, Lock, User, ArrowRight, Briefcase, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import DocumentUpload from "@/components/DocumentUpload";
 
 interface ServiceCategory {
   id: string;
@@ -30,7 +31,8 @@ const ProviderSignup = () => {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [category, setCategory] = useState("");
-  const [idUploaded, setIdUploaded] = useState(false);
+  const [idDocument, setIdDocument] = useState<File | null>(null);
+  const [licenseDocument, setLicenseDocument] = useState<File | null>(null);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,6 +65,15 @@ const ProviderSignup = () => {
       toast({
         title: "Missing Information",
         description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!idDocument) {
+      toast({
+        title: "Document Required",
+        description: "Please upload your ID document to proceed.",
         variant: "destructive",
       });
       return;
@@ -116,8 +127,8 @@ const ProviderSignup = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 flex items-center justify-center py-12 md:py-20 bg-muted/30">
-        <div className="container max-w-md">
+      <main className="flex-1 flex items-center justify-center py-8 px-4 sm:py-12 md:py-20 bg-muted/30">
+        <div className="w-full max-w-md md:max-w-lg">
           <Card>
             <CardHeader className="text-center">
               <div className="flex justify-center mb-4">
@@ -215,24 +226,24 @@ const ProviderSignup = () => {
                 </div>
 
                 {/* ID Upload */}
-                <div className="space-y-2">
-                  <Label>ID Document Upload</Label>
-                  <div
-                    className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
-                      idUploaded
-                        ? "border-success bg-success/5"
-                        : "border-border hover:border-primary/50"
-                    }`}
-                    onClick={() => setIdUploaded(true)}
-                  >
-                    <Upload className={`h-8 w-8 mx-auto mb-2 ${idUploaded ? "text-success" : "text-muted-foreground"}`} />
-                    <p className="text-sm text-muted-foreground">
-                      {idUploaded
-                        ? "ID document uploaded successfully"
-                        : "Click to upload your National ID or Passport"}
-                    </p>
-                  </div>
-                </div>
+                <DocumentUpload
+                  label="ID Document Upload"
+                  documentType="id"
+                  onFileSelect={setIdDocument}
+                  uploadedFile={idDocument}
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  maxSize={5 * 1024 * 1024}
+                />
+
+                {/* License/Certificate Upload (Optional) */}
+                <DocumentUpload
+                  label="License or Certificate (Optional)"
+                  documentType="license"
+                  onFileSelect={setLicenseDocument}
+                  uploadedFile={licenseDocument}
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  maxSize={5 * 1024 * 1024}
+                />
 
                 {/* Info Box */}
                 <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
