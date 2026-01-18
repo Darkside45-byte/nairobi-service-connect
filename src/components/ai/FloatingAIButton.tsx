@@ -3,6 +3,7 @@ import { MessageCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AIChat from './AIChat';
 import { GLOCK_CONFIG } from '@/lib/glockConfig';
+import { generateIntelligentResponse } from '@/lib/glockAIEngine';
 
 export const FloatingAIButton: React.FC = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -10,9 +11,8 @@ export const FloatingAIButton: React.FC = () => {
 
   const handleSendMessage = async (userMessage: string): Promise<string> => {
     try {
-      // For now, return context-aware responses based on keywords
-      // In production, integrate with OpenAI, Anthropic, or your chosen AI service
-      const response = await generateAIResponse(userMessage);
+      // Use the intelligent AI engine
+      const response = generateIntelligentResponse(userMessage);
       return response;
     } catch (error) {
       console.error('Error:', error);
