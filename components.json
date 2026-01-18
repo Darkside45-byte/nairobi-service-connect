@@ -1,4 +1,18 @@
-{
+git add .
+git commit -m "chore: add CI/CD, testing, deployment, monitoring, and bundle optimization
+
+- GitHub Actions CI with lint, unit tests, E2E tests
+- Dependabot for dependency updates
+- Playwright E2E tests (homepage)
+- Unit tests for Button component
+- Vercel deployment config
+- Docker + docker-compose for containerization
+- Sentry error tracking integration
+- DB seed script
+- Bundle splitting (Radix, Supabase, Charts chunks)
+- Comprehensive README with setup, deploy, and contributing docs"
+
+git push origin main{
   "$schema": "https://ui.shadcn.com/schema.json",
   "style": "default",
   "rsc": false,
