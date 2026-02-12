@@ -1,5 +1,4 @@
 import * as Sentry from "@sentry/react";
-import { BrowserTracing } from "@sentry/tracing";
 
 // Initialize Sentry with advanced features
 if (import.meta.env.VITE_SENTRY_DSN) {
@@ -10,20 +9,9 @@ if (import.meta.env.VITE_SENTRY_DSN) {
     // Performance monitoring
     tracesSampleRate: import.meta.env.PROD ? 0.1 : 1.0,
     
-    // Session replay for debugging
     integrations: [
-      new BrowserTracing({
-        // Set sampling rate for performance monitoring
-        tracingOrigins: [
-          /^\//,
-          /^https:\/\/[^/]*\.supabase\.co/,
-          /^https:\/\/[^/]*\.sentry\.io/,
-        ],
-        routingInstrumentation: Sentry.reactRouterV6Instrumentation(
-          window.history
-        ),
-      }),
-      new Sentry.Replay({
+      Sentry.browserTracingIntegration(),
+      Sentry.replayIntegration({
         maskAllText: true,
         blockAllMedia: true,
       }),
@@ -38,24 +26,20 @@ if (import.meta.env.VITE_SENTRY_DSN) {
     
     // Ignored errors
     ignoreErrors: [
-      // Third-party scripts
       'top.GLOBALS',
       'gtag is not defined',
-      // Expected errors
       'ResizeObserver loop limit exceeded',
       'Non-Error promise rejection captured',
     ],
     
     // Before send hook for filtering
-    beforeSend(event, hint) {
-      // Ignore errors in development
+    beforeSend(event) {
       if (import.meta.env.DEV) {
         return null;
       }
       return event;
     },
     
-    // Debug mode
     debug: import.meta.env.DEV,
   });
 }
@@ -65,12 +49,7 @@ if (import.meta.env.VITE_SENTRY_DSN) {
  */
 export function setSentryUser(userId: string, email?: string, role?: string) {
   if (!import.meta.env.VITE_SENTRY_DSN) return;
-  
-  Sentry.setUser({
-    id: userId,
-    email: email,
-    role: role,
-  });
+  Sentry.setUser({ id: userId, email, role });
 }
 
 /**
@@ -90,7 +69,6 @@ export function captureEvent(
   extra?: Record<string, any>
 ) {
   if (!import.meta.env.VITE_SENTRY_DSN) return;
-  
   Sentry.captureMessage(message, level);
   if (extra) {
     Sentry.setContext('additional', extra);
@@ -102,7 +80,6 @@ export function captureEvent(
  */
 export function trackPageView(path: string) {
   if (!import.meta.env.VITE_SENTRY_DSN) return;
-  
   Sentry.captureMessage(`Page view: ${path}`, 'info');
 }
 
@@ -111,7 +88,6 @@ export function trackPageView(path: string) {
  */
 export function trackConversion(action: string, metadata?: Record<string, any>) {
   if (!import.meta.env.VITE_SENTRY_DSN) return;
-  
   Sentry.captureMessage(`Conversion: ${action}`, 'info');
   if (metadata) {
     Sentry.setContext('conversion', metadata);

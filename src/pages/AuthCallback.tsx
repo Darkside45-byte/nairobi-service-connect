@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
  */
 export default function AuthCallback() {
   const navigate = useNavigate();
-  const { refreshUser } = useAuth();
+  const { user } = useAuth();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('Processing your login...');
   const [error, setError] = useState<string | null>(null);
@@ -27,9 +27,6 @@ export default function AuthCallback() {
         if (result.success && result.user) {
           setStatus('success');
           setMessage('Successfully logged in!');
-
-          // Refresh user context
-          await refreshUser();
 
           // Redirect to dashboard after 2 seconds
           setTimeout(() => {
@@ -49,7 +46,7 @@ export default function AuthCallback() {
     };
 
     handleCallback();
-  }, [navigate, refreshUser]);
+  }, [navigate]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">

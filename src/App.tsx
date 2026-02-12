@@ -20,6 +20,8 @@ import MonitoringDashboard from "./pages/MonitoringDashboard";
 import AuthCallback from "./pages/AuthCallback";
 import Contact from "./pages/Contact";
 import About from "./pages/About";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 
 const queryClient = new QueryClient();
 
@@ -36,6 +38,8 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/book" element={<BookService />} />
               <Route path="/services" element={<Services />} />
               <Route path="/contact" element={<Contact />} />

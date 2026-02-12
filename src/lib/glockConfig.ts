@@ -27,7 +27,7 @@ If you don't know something or it's outside your scope, politely let them know a
   initialMessages: [
     {
       id: '1',
-      sender: 'assistant',
+      sender: 'assistant' as const,
       text: `Hi! 👋 I'm Glock, your AI assistant at Nairobi Service Connect. How can I help you today? I can assist you with:
       
 • Finding and booking services
