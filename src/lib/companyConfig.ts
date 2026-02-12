@@ -94,7 +94,7 @@ export function getBusinessHours(day: keyof typeof COMPANY_CONFIG.businessHours)
  */
 export function isBusinessOpen(): boolean {
   const now = new Date();
-  const dayName = now.toLocaleDateString('en-US', { weekday: 'lowercase' }) as keyof typeof COMPANY_CONFIG.businessHours;
+  const dayName = now.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase() as keyof typeof COMPANY_CONFIG.businessHours;
   const todayHours = COMPANY_CONFIG.businessHours[dayName];
   
   if (todayHours === 'Closed') return false;

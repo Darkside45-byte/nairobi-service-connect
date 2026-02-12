@@ -43,11 +43,7 @@ export async function signInWithGoogle(): Promise<SocialAuthResponse> {
       return { success: false, error };
     }
 
-    return {
-      success: true,
-      user: data?.user,
-      session: data?.session,
-    };
+    return { success: true };
   } catch (error) {
     console.error('Google sign in failed:', error);
     return { success: false, error: error as Error };
@@ -73,11 +69,7 @@ export async function signInWithGithub(): Promise<SocialAuthResponse> {
       return { success: false, error };
     }
 
-    return {
-      success: true,
-      user: data?.user,
-      session: data?.session,
-    };
+    return { success: true };
   } catch (error) {
     console.error('GitHub sign in failed:', error);
     return { success: false, error: error as Error };
@@ -102,11 +94,7 @@ export async function signInWithApple(): Promise<SocialAuthResponse> {
       return { success: false, error };
     }
 
-    return {
-      success: true,
-      user: data?.user,
-      session: data?.session,
-    };
+    return { success: true };
   } catch (error) {
     console.error('Apple sign in failed:', error);
     return { success: false, error: error as Error };
@@ -118,7 +106,6 @@ export async function signInWithApple(): Promise<SocialAuthResponse> {
  */
 export async function handleOAuthCallback(): Promise<SocialAuthResponse> {
   try {
-    // Get the code from URL
     const { data, error } = await supabase.auth.getSession();
 
     if (error || !data.session) {
@@ -139,9 +126,7 @@ export async function handleOAuthCallback(): Promise<SocialAuthResponse> {
 /**
  * Link social account to existing user
  */
-export async function linkSocialAccount(
-  provider: OAuthProvider,
-): Promise<SocialAuthResponse> {
+export async function linkSocialAccount(provider: OAuthProvider): Promise<SocialAuthResponse> {
   try {
     const { data, error } = await supabase.auth.linkIdentity({
       provider,
@@ -155,10 +140,7 @@ export async function linkSocialAccount(
       return { success: false, error };
     }
 
-    return {
-      success: true,
-      user: data?.user,
-    };
+    return { success: true };
   } catch (error) {
     console.error('Social account linking failed:', error);
     return { success: false, error: error as Error };
@@ -170,19 +152,20 @@ export async function linkSocialAccount(
  */
 export async function unlinkSocialAccount(provider: OAuthProvider): Promise<SocialAuthResponse> {
   try {
-    const { data, error } = await supabase.auth.unlinkIdentity({
-      provider,
-    });
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: new Error('Not authenticated') };
+
+    const identity = user.identities?.find(i => i.provider === provider);
+    if (!identity) return { success: false, error: new Error('Identity not found') };
+
+    const { error } = await supabase.auth.unlinkIdentity(identity);
 
     if (error) {
       console.error('Account unlinking failed:', error);
       return { success: false, error };
     }
 
-    return {
-      success: true,
-      user: data?.user,
-    };
+    return { success: true };
   } catch (error) {
     console.error('Social account unlinking failed:', error);
     return { success: false, error: error as Error };
@@ -194,13 +177,8 @@ export async function unlinkSocialAccount(provider: OAuthProvider): Promise<Soci
  */
 export async function getLinkedAccounts(): Promise<OAuthProvider[]> {
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
+    const { data: { user } } = await supabase.auth.getUser();
     if (!user) return [];
-
-    // Extract linked providers from user.identities
     const identities = user.identities || [];
     return identities.map((identity) => identity.provider as OAuthProvider);
   } catch (error) {
@@ -216,59 +194,3 @@ export async function hasSocialAccount(provider: OAuthProvider): Promise<boolean
   const linkedAccounts = await getLinkedAccounts();
   return linkedAccounts.includes(provider);
 }
-
-/**
- * Supabase Configuration Guide
- * 
- * To enable social logins, follow these steps:
- * 
- * 1. Google OAuth Setup:
- *    - Go to Google Cloud Console
- *    - Create OAuth 2.0 credentials
- *    - Add redirect URI: https://your-app.com/auth/callback
- *    - Copy Client ID and Client Secret
- *    - In Supabase Dashboard → Authentication → Providers → Google
- *    - Paste credentials and enable
- * 
- * 2. GitHub OAuth Setup:
- *    - Go to GitHub Settings → Developer settings → OAuth Apps
- *    - Create new OAuth app
- *    - Authorization callback URL: https://your-app.com/auth/callback
- *    - Copy Client ID and Client Secret
- *    - In Supabase Dashboard → Authentication → Providers → GitHub
- *    - Paste credentials and enable
- * 
- * 3. Apple Sign-In Setup:
- *    - Go to Apple Developer Account
- *    - Create Service ID and configure Sign In with Apple
- *    - Add redirect URL: https://your-app.com/auth/callback
- *    - In Supabase Dashboard → Authentication → Providers → Apple
- *    - Configure with credentials and enable
- * 
- * 4. Environment Variables:
- *    - VITE_SUPABASE_URL (already set)
- *    - VITE_SUPABASE_PUBLISHABLE_KEY (already set)
- *    - VITE_APP_URL (optional, for custom redirect)
- * 
- * 5. Test OAuth Flow:
- *    - Click "Sign in with Google" / "GitHub"
- *    - Should redirect to auth provider
- *    - After approval, redirect back to /auth/callback
- *    - User session created automatically
- */
-
-/**
- * Supabase RLS Policy for Linked Accounts
- * 
- * Create in Supabase SQL Editor:
- * 
- * -- Allow users to view their own linked accounts
- * CREATE POLICY "Users can view their own identities"
- * ON auth.identities FOR SELECT
- * USING (user_id = auth.uid());
- * 
- * -- Allow users to link accounts to their profile
- * CREATE POLICY "Users can link accounts"
- * ON auth.identities FOR INSERT
- * WITH CHECK (user_id = auth.uid());
- */
