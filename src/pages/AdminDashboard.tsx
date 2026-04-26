@@ -312,6 +312,10 @@ const AdminDashboard = () => {
         return <Badge className="bg-info/10 text-info">In Progress</Badge>;
       case "cancelled":
         return <Badge className="bg-destructive/10 text-destructive">Cancelled</Badge>;
+      case "success":
+        return <Badge className="bg-success/10 text-success">Success</Badge>;
+      case "failed":
+        return <Badge className="bg-destructive/10 text-destructive">Failed</Badge>;
       default:
         return <Badge className="bg-muted text-muted-foreground">{status}</Badge>;
     }
@@ -362,6 +366,7 @@ const AdminDashboard = () => {
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="providers">Providers</TabsTrigger>
               <TabsTrigger value="bookings">Bookings</TabsTrigger>
+              <TabsTrigger value="payments">Payments</TabsTrigger>
             </TabsList>
 
             {/* Overview Tab */}
