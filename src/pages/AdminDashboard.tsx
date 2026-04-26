@@ -24,6 +24,8 @@ import {
   Clock,
   Loader2,
   ShieldAlert,
+  CreditCard,
+  Receipt,
 } from "lucide-react";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,6 +68,21 @@ interface Booking {
   } | null;
 }
 
+interface Payment {
+  id: string;
+  amount: number;
+  phone_number: string;
+  status: string;
+  mpesa_receipt_number: string | null;
+  result_desc: string | null;
+  transaction_date: string | null;
+  created_at: string;
+  booking_id: string | null;
+  user_id: string;
+  customer_name?: string;
+  service_name?: string;
+}
+
 interface Metrics {
   totalBookings: number;
   pendingBookings: number;
@@ -74,6 +91,7 @@ interface Metrics {
   pendingProviders: number;
   approvedProviders: number;
   totalRevenue: number;
+  successfulPayments: number;
 }
 
 const AdminDashboard = () => {
@@ -84,6 +102,7 @@ const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState("overview");
   const [providers, setProviders] = useState<Provider[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [metrics, setMetrics] = useState<Metrics>({
     totalBookings: 0,
     pendingBookings: 0,
@@ -92,6 +111,7 @@ const AdminDashboard = () => {
     pendingProviders: 0,
     approvedProviders: 0,
     totalRevenue: 0,
+    successfulPayments: 0,
   });
   const [loadingData, setLoadingData] = useState(true);
   const [updatingProvider, setUpdatingProvider] = useState<string | null>(null);
@@ -196,9 +216,45 @@ const AdminDashboard = () => {
       setBookings(bookingsWithProfiles as Booking[]);
     }
 
+    // Fetch payments and enrich with customer/service names
+    const { data: paymentsData, error: paymentsError } = await supabase
+      .from("payments")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    let enrichedPayments: Payment[] = [];
+    if (paymentsError) {
+      console.error("Error fetching payments:", paymentsError);
+    } else {
+      enrichedPayments = await Promise.all(
+        (paymentsData || []).map(async (p: any) => {
+          const [{ data: prof }, { data: bk }] = await Promise.all([
+            supabase.from("profiles").select("full_name").eq("user_id", p.user_id).maybeSingle(),
+            p.booking_id
+              ? supabase
+                  .from("bookings")
+                  .select("service_categories(name)")
+                  .eq("id", p.booking_id)
+                  .maybeSingle()
+              : Promise.resolve({ data: null } as any),
+          ]);
+          return {
+            ...p,
+            customer_name: prof?.full_name || "Unknown",
+            service_name: (bk as any)?.service_categories?.name || "—",
+          } as Payment;
+        })
+      );
+      setPayments(enrichedPayments);
+    }
+
     // Calculate metrics
     const allProviders = providersData || [];
     const allBookings = bookingsData || [];
+    const successful = enrichedPayments.filter(
+      (p) => p.status === "success" || p.status === "completed"
+    );
 
     setMetrics({
       totalBookings: allBookings.length,
@@ -207,9 +263,8 @@ const AdminDashboard = () => {
       totalProviders: allProviders.length,
       pendingProviders: allProviders.filter((p) => p.verification_status === "pending").length,
       approvedProviders: allProviders.filter((p) => p.verification_status === "approved").length,
-      totalRevenue: allBookings
-        .filter((b) => b.status === "completed")
-        .reduce((sum, b) => sum + (b.total_amount || 0), 0),
+      totalRevenue: successful.reduce((sum, p) => sum + (p.amount || 0), 0),
+      successfulPayments: successful.length,
     });
 
     setLoadingData(false);
