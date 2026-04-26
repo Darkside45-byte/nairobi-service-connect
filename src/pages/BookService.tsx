@@ -377,6 +377,21 @@ const BookService = () => {
                   </div>
                 </div>
 
+                {/* M-PESA Phone */}
+                <div className="space-y-2">
+                  <Label htmlFor="phone">M-PESA Phone Number *</Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    placeholder="07XX XXX XXX"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    You'll receive an STK push to authorize payment
+                  </p>
+                </div>
+
                 {/* Notes */}
                 <div className="space-y-2">
                   <Label htmlFor="notes">Additional Notes (Optional)</Label>
