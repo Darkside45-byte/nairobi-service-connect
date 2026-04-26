@@ -639,6 +639,72 @@ const AdminDashboard = () => {
                 </CardContent>
               </Card>
             </TabsContent>
+
+            {/* Payments Tab */}
+            <TabsContent value="payments">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <CreditCard className="h-5 w-5" />
+                    M-PESA Payments
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {loadingData ? (
+                    <div className="flex items-center justify-center py-12">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                  ) : payments.length === 0 ? (
+                    <div className="text-center py-12">
+                      <Receipt className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-50" />
+                      <p className="text-muted-foreground">No payments yet.</p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        M-PESA transactions will appear here once customers make bookings.
+                      </p>
+                    </div>
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Customer</TableHead>
+                          <TableHead>Service</TableHead>
+                          <TableHead>Phone</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Receipt</TableHead>
+                          <TableHead className="text-right">Amount</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {payments.map((payment) => (
+                          <TableRow key={payment.id}>
+                            <TableCell className="text-sm">
+                              {format(new Date(payment.created_at), "MMM d, HH:mm")}
+                            </TableCell>
+                            <TableCell className="font-medium">
+                              {payment.customer_name}
+                            </TableCell>
+                            <TableCell>{payment.service_name}</TableCell>
+                            <TableCell className="font-mono text-sm">
+                              {payment.phone_number}
+                            </TableCell>
+                            <TableCell>{getStatusBadge(payment.status)}</TableCell>
+                            <TableCell className="font-mono text-sm">
+                              {payment.mpesa_receipt_number || (
+                                <span className="text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right font-semibold">
+                              KSh {payment.amount.toLocaleString()}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
           </Tabs>
         </div>
       </main>
