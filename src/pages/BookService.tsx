@@ -59,6 +59,7 @@ const BookService = () => {
   const [date, setDate] = useState<Date>();
   const [time, setTime] = useState<string>("");
   const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -117,10 +118,10 @@ const BookService = () => {
       return;
     }
 
-    if (!selectedService || !date || !time || !address) {
+    if (!selectedService || !date || !time || !address || !phone) {
       toast({
         title: "Missing Information",
-        description: "Please fill in all required fields.",
+        description: "Please fill in all required fields including M-PESA phone number.",
         variant: "destructive",
       });
       return;
@@ -130,19 +131,22 @@ const BookService = () => {
 
     const selectedServiceData = services.find((s) => s.id === selectedService);
 
-    const { error } = await supabase.from("bookings").insert({
-      customer_id: user.id,
-      service_category_id: selectedService,
-      scheduled_date: format(date, "yyyy-MM-dd"),
-      scheduled_time: time,
-      address: address,
-      notes: notes || null,
-      total_amount: selectedServiceData?.base_price || null,
-    });
+    const { data: booking, error } = await supabase
+      .from("bookings")
+      .insert({
+        customer_id: user.id,
+        service_category_id: selectedService,
+        scheduled_date: format(date, "yyyy-MM-dd"),
+        scheduled_time: time,
+        address: address,
+        notes: notes || null,
+        total_amount: selectedServiceData?.base_price || null,
+      })
+      .select()
+      .single();
 
-    setIsSubmitting(false);
-
-    if (error) {
+    if (error || !booking) {
+      setIsSubmitting(false);
       console.error("Error creating booking:", error);
       toast({
         title: "Booking Failed",
@@ -152,7 +156,26 @@ const BookService = () => {
       return;
     }
 
-    // Store booking details for confirmation screen
+    // Trigger M-PESA STK Push
+    const { data: stkData, error: stkError } = await supabase.functions.invoke("mpesa-stk-push", {
+      body: {
+        phone,
+        amount: selectedServiceData?.base_price || 1,
+        bookingId: booking.id,
+      },
+    });
+
+    setIsSubmitting(false);
+
+    if (stkError || !stkData?.success) {
+      toast({
+        title: "Payment Initiation Failed",
+        description: stkData?.error || stkError?.message || "Could not start M-PESA payment.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setBookingDetails({
       service: selectedServiceData || null,
       date,
@@ -162,8 +185,8 @@ const BookService = () => {
 
     setIsSubmitted(true);
     toast({
-      title: "Booking Submitted!",
-      description: "You'll receive a confirmation via SMS shortly.",
+      title: "Check Your Phone 📱",
+      description: "Enter your M-PESA PIN to complete payment.",
     });
   };
 
