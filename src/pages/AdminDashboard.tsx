@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Users,
   Calendar,
@@ -57,6 +58,8 @@ interface Booking {
   status: string;
   total_amount: number | null;
   created_at: string;
+  provider_id: string | null;
+  service_category_id: string;
   service_categories: {
     name: string;
   } | null;
@@ -115,6 +118,22 @@ const AdminDashboard = () => {
   });
   const [loadingData, setLoadingData] = useState(true);
   const [updatingProvider, setUpdatingProvider] = useState<string | null>(null);
+  const [assigningBooking, setAssigningBooking] = useState<string | null>(null);
+
+  const assignProvider = async (bookingId: string, providerId: string) => {
+    setAssigningBooking(bookingId);
+    const { error } = await supabase.rpc("admin_assign_provider", {
+      _booking_id: bookingId,
+      _provider_id: providerId,
+    });
+    if (error) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Provider assigned", description: "Booking updated successfully." });
+      fetchData();
+    }
+    setAssigningBooking(null);
+  };
 
   useEffect(() => {
     if (!loading && !user) {
@@ -172,6 +191,8 @@ const AdminDashboard = () => {
       .select(`
         id,
         customer_id,
+        provider_id,
+        service_category_id,
         scheduled_date,
         scheduled_time,
         address,
@@ -616,7 +637,44 @@ const AdminDashboard = () => {
                               {booking.customer_profile?.full_name || "Unknown"}
                             </TableCell>
                             <TableCell>
-                              {booking.provider_profile?.full_name || "Unassigned"}
+                              <div className="flex flex-col gap-1 min-w-[180px]">
+                                <span className="text-sm">
+                                  {booking.provider_profile?.full_name || (
+                                    <span className="text-muted-foreground italic">Unassigned</span>
+                                  )}
+                                </span>
+                                <Select
+                                  value={booking.provider_id || ""}
+                                  onValueChange={(val) => assignProvider(booking.id, val)}
+                                  disabled={assigningBooking === booking.id || booking.status === "completed" || booking.status === "cancelled"}
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue placeholder="Assign..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {providers
+                                      .filter(
+                                        (p) =>
+                                          p.verification_status === "approved" &&
+                                          p.service_categories?.name === booking.service_categories?.name
+                                      )
+                                      .map((p) => (
+                                        <SelectItem key={p.id} value={p.id}>
+                                          {p.profiles?.full_name || p.business_name || "Provider"}
+                                        </SelectItem>
+                                      ))}
+                                    {providers.filter(
+                                      (p) =>
+                                        p.verification_status === "approved" &&
+                                        p.service_categories?.name === booking.service_categories?.name
+                                    ).length === 0 && (
+                                      <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                        No approved providers for this service
+                                      </div>
+                                    )}
+                                  </SelectContent>
+                                </Select>
+                              </div>
                             </TableCell>
                             <TableCell>{booking.service_categories?.name || "Service"}</TableCell>
                             <TableCell>
