@@ -57,6 +57,8 @@ interface Booking {
   status: string;
   total_amount: number | null;
   created_at: string;
+  provider_id: string | null;
+  service_category_id: string;
   service_categories: {
     name: string;
   } | null;
