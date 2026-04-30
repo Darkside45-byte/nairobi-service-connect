@@ -174,6 +174,8 @@ const AdminDashboard = () => {
       .select(`
         id,
         customer_id,
+        provider_id,
+        service_category_id,
         scheduled_date,
         scheduled_time,
         address,
