@@ -637,7 +637,44 @@ const AdminDashboard = () => {
                               {booking.customer_profile?.full_name || "Unknown"}
                             </TableCell>
                             <TableCell>
-                              {booking.provider_profile?.full_name || "Unassigned"}
+                              <div className="flex flex-col gap-1 min-w-[180px]">
+                                <span className="text-sm">
+                                  {booking.provider_profile?.full_name || (
+                                    <span className="text-muted-foreground italic">Unassigned</span>
+                                  )}
+                                </span>
+                                <Select
+                                  value={booking.provider_id || ""}
+                                  onValueChange={(val) => assignProvider(booking.id, val)}
+                                  disabled={assigningBooking === booking.id || booking.status === "completed" || booking.status === "cancelled"}
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue placeholder="Assign..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {providers
+                                      .filter(
+                                        (p) =>
+                                          p.verification_status === "approved" &&
+                                          p.service_categories?.name === booking.service_categories?.name
+                                      )
+                                      .map((p) => (
+                                        <SelectItem key={p.id} value={p.id}>
+                                          {p.profiles?.full_name || p.business_name || "Provider"}
+                                        </SelectItem>
+                                      ))}
+                                    {providers.filter(
+                                      (p) =>
+                                        p.verification_status === "approved" &&
+                                        p.service_categories?.name === booking.service_categories?.name
+                                    ).length === 0 && (
+                                      <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                                        No approved providers for this service
+                                      </div>
+                                    )}
+                                  </SelectContent>
+                                </Select>
+                              </div>
                             </TableCell>
                             <TableCell>{booking.service_categories?.name || "Service"}</TableCell>
                             <TableCell>
