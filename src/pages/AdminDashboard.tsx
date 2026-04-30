@@ -118,6 +118,22 @@ const AdminDashboard = () => {
   });
   const [loadingData, setLoadingData] = useState(true);
   const [updatingProvider, setUpdatingProvider] = useState<string | null>(null);
+  const [assigningBooking, setAssigningBooking] = useState<string | null>(null);
+
+  const assignProvider = async (bookingId: string, providerId: string) => {
+    setAssigningBooking(bookingId);
+    const { error } = await supabase.rpc("admin_assign_provider", {
+      _booking_id: bookingId,
+      _provider_id: providerId,
+    });
+    if (error) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Provider assigned", description: "Booking updated successfully." });
+      fetchData();
+    }
+    setAssigningBooking(null);
+  };
 
   useEffect(() => {
     if (!loading && !user) {
